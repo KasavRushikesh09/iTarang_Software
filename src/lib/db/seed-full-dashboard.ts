@@ -428,7 +428,6 @@ async function seed() {
         // It has `delivery_status`.
         // This means the API Route is likely Broken/Mocked aggressively or using a field that doesn't exist.
         // I will fix this in Route Refactor. I will use `delivery_status`.
-
         delivery_status: 'pending',
         created_by: salesManagerId
     }).onConflictDoNothing();

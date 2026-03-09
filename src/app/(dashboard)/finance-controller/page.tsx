@@ -68,12 +68,12 @@ export default function FinanceControllerDashboard() {
         {
             header: 'Amount',
             accessor: 'amount',
-            render: (val: any) => <span className="font-bold text-slate-900">₹{parseFloat(val).toLocaleString()}</span>
+            render: (val: unknown) => <span className="font-bold text-slate-900">₹{parseFloat(String(val)).toLocaleString()}</span>
         },
         {
             header: 'Approval Date',
             accessor: 'date',
-            render: (val: string) => new Date(val).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+            render: (val: unknown) => new Date(String(val)).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
         },
         {
             header: 'Action',
