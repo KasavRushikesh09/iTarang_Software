@@ -1,7 +1,7 @@
 import { StateGraph, Annotation, END } from '@langchain/langgraph';
 import { ChatOpenAI } from '@langchain/openai';
 import { db } from '@/lib/db';
-import { leads, aiCallLogs } from '@/lib/db/schema';
+import { leads, callRecords } from '@/lib/db/schema';
 import { eq, desc, and, gte } from 'drizzle-orm';
 import { triggerCall } from '@/lib/ai/bolna-client';
 import { getAICallerEnabled } from '@/lib/ai/settings';
@@ -54,9 +54,9 @@ async function fetchLeadContext(state: State): Promise<Partial<State>> {
         }
 
         const callHistory = await db.select()
-            .from(aiCallLogs)
-            .where(eq(aiCallLogs.lead_id, state.leadId))
-            .orderBy(desc(aiCallLogs.created_at))
+            .from(callRecords)
+            .where(eq(callRecords.lead_id, state.leadId))
+            .orderBy(desc(callRecords.created_at))
             .limit(10);
 
         // Rate limit: max 3 calls per day
@@ -233,28 +233,22 @@ async function placeCallWithBolna(state: State): Promise<Partial<State>> {
     });
 
     if (result.success && result.callId) {
-        // Log the call
+        // Log the call in call_records to maintain CEO flow compatibility
         const now = new Date();
         const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
         const seq = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
 
-        await db.insert(aiCallLogs).values({
-            id: `AICALL-${dateStr}-${seq}`,
+        await db.insert(callRecords).values({
+            id: `CALL-${dateStr}-${seq}`,
             lead_id: state.leadId,
-            call_id: result.callId,
-            provider: 'bolna',
-            status: 'initiated',
-            started_at: now,
-            model_used: 'gpt-4o',
-            intent_score: state.intentScore,
-            intent_reason: state.intentReason,
-            next_action: state.nextAction,
+            bolna_call_id: result.callId,
+            status: 'ringing',
             created_at: now,
         });
 
         // Update lead
         await db.update(leads).set({
-            last_call_status: 'initiated',
+            last_call_status: 'ringing',
             last_ai_call_at: now,
             total_ai_calls: (Number(lead.total_ai_calls) || 0) + 1,
             updated_at: now,
@@ -326,13 +320,13 @@ export async function runLeadQualification(leadId: string) {
 }
 
 export async function runPostCallUpdate(leadId: string, transcript: string, callId: string) {
-    // Update call log with transcript
+    // Update call log with transcript using correct table and column (bolna_call_id)
     if (callId) {
-        await db.update(aiCallLogs).set({
+        await db.update(callRecords).set({
             transcript,
             status: 'completed',
             ended_at: new Date(),
-        }).where(eq(aiCallLogs.call_id, callId));
+        }).where(eq(callRecords.bolna_call_id, callId));
     }
 
     // Re-run qualification with new transcript context

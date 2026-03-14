@@ -318,8 +318,8 @@ export const assignmentChangeLogs = pgTable('assignment_change_logs', {
     old_user_id: uuid('old_user_id').references(() => users.id),
     new_user_id: uuid('new_user_id').references(() => users.id),
     changed_by: uuid('changed_by').references(() => users.id).notNull(),
-    change_reason: text('change_reason'),
-    changed_at: timestamp('changed_at', { withTimezone: true }).defaultNow().notNull(),
+    reason: text('reason'),
+    created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const deals = pgTable('deals', {

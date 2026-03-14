@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import LeadAssignment from '@/components/leads/LeadAssignment';
 import ConversationHistory from '@/components/leads/ConversationHistory';
+import CallTranscriptChat from '@/components/leads/CallTranscriptChat';
 import { ArrowLeft, History as HistoryIcon } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -46,6 +47,9 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
         };
     }));
 
+    // Identify the latest completed call for the chat UI
+    const latestCallWithMessages = recordsWithMessages.find(r => r.status === 'completed' || r.status === 'success');
+
     // 4. Fetch All Users for Dropdown
     const allUsers = await db.select({
         id: users.id,
@@ -68,8 +72,8 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
     const assignmentHistory = await db.select({
         id: assignmentChangeLogs.id,
         change_type: assignmentChangeLogs.change_type,
-        change_reason: assignmentChangeLogs.change_reason,
-        changed_at: assignmentChangeLogs.changed_at,
+        reason: assignmentChangeLogs.reason,
+        created_at: assignmentChangeLogs.created_at,
         changedByName: changedByUser.name,
         oldUserName: oldUser.name,
         newUserName: newUser.name,
@@ -79,7 +83,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
         .leftJoin(oldUser, eq(assignmentChangeLogs.old_user_id, oldUser.id))
         .leftJoin(newUser, eq(assignmentChangeLogs.new_user_id, newUser.id))
         .where(eq(assignmentChangeLogs.lead_id, leadId))
-        .orderBy(desc(assignmentChangeLogs.changed_at));
+        .orderBy(desc(assignmentChangeLogs.created_at));
 
     return (
         <div className="max-w-4xl mx-auto py-8 px-4">
@@ -158,7 +162,18 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
                         canAssignActor={canAssignActor}
                     />
 
-                    {/* AI Conversations */}
+                    {/* latest AI Transcript Chat */}
+                    {latestCallWithMessages && (
+                        <CallTranscriptChat
+                            latestCall={{
+                                ...latestCallWithMessages,
+                                created_at: latestCallWithMessages.created_at?.toISOString() || new Date().toISOString()
+                            }}
+                            messages={latestCallWithMessages.messages}
+                        />
+                    )}
+
+                    {/* AI Conversations History */}
                     <ConversationHistory
                         records={recordsWithMessages.map(r => ({
                             ...r,
@@ -190,8 +205,8 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
                                                 {log.newUserName && <span> to <span className="font-bold text-brand-600">{log.newUserName}</span></span>}
                                             </p>
                                             <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider mt-1.5">
-                                                {new Date(log.changed_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
-                                                {log.change_reason && <span className="normal-case font-medium text-gray-500 ml-2 italic"> • "{log.change_reason}"</span>}
+                                                {new Date(log.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                                                {log.reason && <span className="normal-case font-medium text-gray-500 ml-2 italic"> • "{log.reason}"</span>}
                                             </p>
                                         </div>
                                     </div>
